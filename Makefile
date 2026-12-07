@@ -64,6 +64,13 @@ test-cloudstore-put:
 		-o /tmp/test_cloudstore_put
 	/tmp/test_cloudstore_put
 
+.PHONY: test-cloudstore-cn
+test-cloudstore-cn:
+	$(CXX) -std=c++20 -Wall -Wextra -Wpedantic -Werror -I src \
+		tools/test_cloudstore_cn.cpp src/feats/cloudstore.cpp src/feats/sha256.cpp \
+		-o /tmp/test_cloudstore_cn
+	/tmp/test_cloudstore_cn
+
 test-manifestdonor:
 	$(CXX) -std=c++20 -Wall -Wextra -Wpedantic -Werror \
 		tools/test_manifestdonor.cpp -o /tmp/test_manifestdonor

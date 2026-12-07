@@ -411,10 +411,9 @@ namespace CloudStore
 		return writeText(manifestPath(root, accountId, appId), rebuilt.str());
 	}
 
-	uint64_t changeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId)
+	uint64_t changeNumberUnlocked(const std::filesystem::path& root, const uint32_t accountId,
+		const uint32_t appId)
 	{
-		const Lock lock;
-
 		std::string text;
 		if (!readText(appDir(root, accountId, appId) / "cn", text))
 		{
@@ -436,11 +435,28 @@ namespace CloudStore
 		return value;
 	}
 
+	uint64_t changeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId)
+	{
+		const Lock lock;
+		return changeNumberUnlocked(root, accountId, appId);
+	}
+
 	void setChangeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
 		const uint64_t value)
 	{
 		const Lock lock;
 		writeText(appDir(root, accountId, appId) / "cn", std::to_string(value));
+	}
+
+	bool setChangeNumberIfNewer(const std::filesystem::path& root, const uint32_t accountId,
+		const uint32_t appId, const uint64_t value)
+	{
+		const Lock lock;
+		if (value <= changeNumberUnlocked(root, accountId, appId))
+		{
+			return false;
+		}
+		return writeText(appDir(root, accountId, appId) / "cn", std::to_string(value));
 	}
 
 	std::vector<uint32_t> listApps(const std::filesystem::path& root, const uint32_t accountId)

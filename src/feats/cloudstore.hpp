@@ -76,6 +76,12 @@ namespace CloudStore
 	void setChangeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
 		const uint64_t value);
 
+	// Writes `value` only when it is strictly greater than the stored change
+	// number. False means another session published a newer number and this
+	// write would roll the store back.
+	bool setChangeNumberIfNewer(const std::filesystem::path& root, const uint32_t accountId,
+		const uint32_t appId, const uint64_t value);
+
 	// Every app id with a store entry, for the CLI to enumerate.
 	std::vector<uint32_t> listApps(const std::filesystem::path& root, const uint32_t accountId);
 

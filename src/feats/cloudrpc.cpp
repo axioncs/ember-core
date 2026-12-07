@@ -247,9 +247,16 @@ namespace CloudRPC
 		{
 			const uint64_t next =
 			    CloudStore::changeNumber(root, accountId, appId) + 1;
-			CloudStore::setChangeNumber(root, accountId, appId, next);
-			g_pLog->info("Cloud: app=%u change number -> %llu\n", appId,
-			             static_cast<unsigned long long>(next));
+			if (CloudStore::setChangeNumberIfNewer(root, accountId, appId, next))
+			{
+				g_pLog->info("Cloud: app=%u change number -> %llu\n", appId,
+				             static_cast<unsigned long long>(next));
+			}
+			else
+			{
+				g_pLog->info("Cloud: app=%u refused change number regression to %llu\n", appId,
+				             static_cast<unsigned long long>(next));
+			}
 		}
 
 		// Empty response: CCloud_CompleteAppUploadBatch_Response has no fields.

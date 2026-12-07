@@ -384,7 +384,7 @@ bool CConfig::loadSettings()
 	notifications = getSetting<bool>(node, "Notifications", true);
 	warnHashMissmatch = getSetting<bool>(node, "WarnHashMissmatch", false);
 	notifyInit = getSetting<bool>(node, "NotifyInit", true);
-	api = getSetting<bool>(node, "API", true);
+	api = getSetting<bool>(node, "API", false);
 	fakeEmail = getSetting<std::string>(node, "FakeEmail", "");
 	fakeWalletBalance = getSetting<int32_t>(node, "FakeWalletBalance", 0);
 	cloud = getSetting<bool>(node, "Cloud", true);

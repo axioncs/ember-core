@@ -93,10 +93,9 @@ SteamIdOverride:
 #Denuvo = 0x2
 SmartTickets: 0x1
 
-#Abort ember when steamclient.so does not match a known-good file hash.
-#With it on, an unknown client hash unloads ember and notifies, instead of
-#running hooks against a build they were not derived for. Off by default: the
-#wrapper's crash-loop fail-safe already covers the Game Mode case.
+#ABORT Option (deprecated): force-disabled in code. The Steam wrapper's crash-loop
+#fail-safe covers the Game Mode boot protection this used to guard, so setting
+#it has no effect. Kept only so older configs still parse.
 SafeMode: no
 
 #Toggles notifications via notify-send
@@ -109,7 +108,9 @@ WarnHashMissmatch: no
 #Notify when ember is done initializing
 NotifyInit: yes
 
-#Enable sending commands to ember via /tmp/ember.API
+#Opt-in command channel. A private 0700 runtime directory (from XDG_RUNTIME_DIR,
+#falling back to HOME) holds the `api` file under it; it is NOT /tmp/ember.API.
+#Off unless explicitly enabled, including when this key is absent.
 API: no
 
 #Serve Steam Cloud saves for games you added, from ~/.config/ember/cloud instead
@@ -119,6 +120,7 @@ API: no
 Cloud: yes
 
 #rclone remote that `ember cloud push` and `ember cloud pull` sync with.
+#CLI-only: the core never reads these two keys, only the rclone-based CLI does.
 #Leave unset and saves stay local.
 #CloudRemote: gdrive
 
@@ -182,6 +184,17 @@ AsyncProvision: yes
 # on disk and activate as soon as the set shrinks or you raise this value.
 # Set to 0 to disable the limit entirely.
 MaxManagedApps: 4096
+
+# Per-depot manifest pins. Parsed by the core but absent from the default
+# template because normal installs never need it: package-0 provisioning makes
+# Steam's own planner return the real depots. Use only to hold a build, and
+# keep each pinned manifest in the store or installs fail with No connection.
+#ManifestPins:
+#  1091500:
+#    locked: no
+#    build_id: 0
+#    depots:
+#      1091501: "1234567890123456789"
 
 #Changes your account's E-Mail clientsided. Leave blank to disable
 FakeEmail: ""

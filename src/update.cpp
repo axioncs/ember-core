@@ -32,7 +32,7 @@ namespace
 	Updater::cache::RefreshGate g_refreshGate;
 
 	constexpr const char* kUpdatesUrl =
-	    "https://raw.githubusercontent.com/ember/ember/refs/heads/main/res/updates.yaml";
+	    "https://raw.githubusercontent.com/axioncs/ember-core/ember/res/updates.yaml";
 
 	long long updatesTtlSecs()
 	{

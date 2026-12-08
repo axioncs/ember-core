@@ -1,36 +1,31 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Keep the injected payload current with our own releases.
+# Keep the injected payload current with ember's own releases.
 #
 # ember finds Steam's internals by pattern matching, so every client update
-# moves something and the payload that used to work starts missing - games fail
-# to launch, achievements stay empty. Reinstalling by hand is the old answer;
-# this runs detached from the wrapper at launch and swaps in a newer payload.
+# moves something and the payload that used to work starts missing. This runs
+# detached from the wrapper at launch and swaps in a newer payload.
 #
-# What it does NOT do: touch the wrapper, the desktop entries or any script.
-# Only bin/ember-core.so, bin/ember-library-inject.so and bin/pattern-refresh are
-# replaced, and each one is written to a temp file and renamed into place, so a
-# Steam launch never loads half a library. The previous files stay under
-# backup/autoupdate-<timestamp>/ in case a release turns out to be bad.
+# What it does NOT do: touch the wrapper, desktop entries or any script. Only
+# ember-core.so and ember-library-inject.so are replaced, each written to a temp
+# file and renamed into place, so a Steam launch never loads half a library. The
+# previous files stay under backup/autoupdate-<timestamp>/.
 #
-# Nothing here is allowed to break a launch: no network, no unzip, a bad hash,
-# an unknown installed version - all of that just leaves the install alone.
+# Nothing here is allowed to break a launch: no network, a bad hash or an
+# unknown installed version all leave the install alone.
 #
 # Environment:
 #   EMBER_NO_AUTOUPDATE=1       skip everything
-#   EMBER_AUTOUPDATE_REPO       owner/repo (default ogb4n/ember-moon-x64)
-#   EMBER_AUTOUPDATE_REPO_FALLBACK  owner/repo tried when the first has no
-#                              reachable release (default Rafie-kun/ember)
+#   EMBER_AUTOUPDATE_REPO       owner/repo (default axioncs/ember)
 #   EMBER_AUTOUPDATE_INTERVAL   seconds between checks (default 6h)
 #   EMBER_STATE_DIR             state/log directory (tests)
-#   EMBERDIR                     install directory (default ~/.local/share/ember)
+#   EMBERDIR                    install directory (default ~/.local/share/ember)
 
 set -u
 
 EMBERDIR="${EMBERDIR:-$HOME/.local/share/ember}"
-REPO="${EMBER_AUTOUPDATE_REPO:-ogb4n/ember-moon-x64}"
-REPO_FALLBACK="${EMBER_AUTOUPDATE_REPO_FALLBACK:-Rafie-kun/ember}"
+REPO="${EMBER_AUTOUPDATE_REPO:-axioncs/ember}"
 INTERVAL="${EMBER_AUTOUPDATE_INTERVAL:-21600}"
 STATE="${EMBER_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ember}"
 LOG="$STATE/autoupdate.log"
@@ -81,63 +76,57 @@ if [ -z "$installed" ]; then
 fi
 
 command -v curl >/dev/null 2>&1 || exit 0
-json="$(curl -fsSL --max-time 10 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null)" || json=""
-if ! printf '%s' "$json" | grep -q '"tag_name"'; then
-	# The x64 port repo can be private or have no release yet; our fork builds
-	# the same payload and always has one.
-	[ -n "$REPO_FALLBACK" ] || exit 0
-	log "no release from $REPO; trying $REPO_FALLBACK"
-	json="$(curl -fsSL --max-time 10 "https://api.github.com/repos/$REPO_FALLBACK/releases/latest" 2>/dev/null)" || exit 0
-	REPO="$REPO_FALLBACK"
+command -v tar >/dev/null 2>&1 || exit 0
+
+base="https://github.com/$REPO/releases"
+manifest="$(curl -fsSL --max-time 10 "$base/latest/download/ember-manifest.json" 2>/dev/null)" || manifest=""
+tag="$(printf '%s' "$manifest" | sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+expected="$(printf '%s' "$manifest" | sed -n 's/.*"sha256"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' | head -n 1)"
+
+# Older releases have no manifest; the API still names the tag, and the
+# artifact name and sidecar follow from it.
+if [ -z "$tag" ]; then
+	json="$(curl -fsSL --max-time 10 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null)" || exit 0
+	tag="$(printf '%s' "$json" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
 fi
-tag="$(printf '%s' "$json" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
 latest="${tag#v}"
 [ -n "$latest" ] || exit 0
 newer "$latest" "$installed" || exit 0
 
-url="$(printf '%s' "$json" \
-	| grep -o '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*"' \
-	| sed 's/.*"\(https[^"]*\)"$/\1/' \
-	| grep -E '/(ember|ember-moon-x64)-linux-[^/]*\.zip$' \
-	| head -n 1)"
-[ -n "$url" ] || exit 0
+url="$base/download/$tag/ember-$tag-x86_64-linux.tar.gz"
+[ -n "$expected" ] || expected="$(curl -fsSL --max-time 15 "$url.sha256" 2>/dev/null | awk '{print $1}' | head -c 64)"
+[ "${#expected}" -eq 64 ] || { log "no sha256 for $tag; skipping"; exit 0; }
 
 tmp="$(mktemp -d 2>/dev/null)" || exit 0
 trap 'rm -rf "$tmp"' EXIT INT TERM
-zip="$tmp/payload.zip"
-curl -fsSL --max-time 120 "$url" >"$zip" 2>/dev/null || exit 0
+archive="$tmp/payload.tar.gz"
+curl -fsSL --max-time 120 "$url" >"$archive" 2>/dev/null || exit 0
 
-# The release workflow publishes a sha256 sidecar next to the zip. Without a
-# readable one we skip instead of unpacking something half-downloaded.
-expected="$(curl -fsSL --max-time 15 "$url.sha256" 2>/dev/null | awk '{print $1}' | head -c 64)"
-[ "${#expected}" -eq 64 ] || { log "no sha256 sidecar for $tag; skipping"; exit 0; }
 if command -v sha256sum >/dev/null 2>&1; then
-	actual="$(sha256sum "$zip" 2>/dev/null | awk '{print $1}')"
+	actual="$(sha256sum "$archive" 2>/dev/null | awk '{print $1}')"
 else
-	actual="$(shasum -a 256 "$zip" 2>/dev/null | awk '{print $1}')"
+	actual="$(shasum -a 256 "$archive" 2>/dev/null | awk '{print $1}')"
 fi
 [ "$actual" = "$expected" ] || { log "sha256 mismatch for $tag; skipping"; exit 0; }
 
-command -v unzip >/dev/null 2>&1 || exit 0
 mkdir -p "$tmp/x" || exit 0
-unzip -q "$zip" -d "$tmp/x" 2>/dev/null || exit 0
-src="$(find "$tmp/x" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -n 1)"
-[ -n "$src" ] || exit 0
-for f in ember-core.so ember-library-inject.so pattern-refresh; do
-	[ -s "$src/bin/$f" ] || exit 0
+tar -xzf "$archive" -C "$tmp/x" 2>/dev/null || exit 0
+src="$tmp/x"
+for f in ember-core.so ember-library-inject.so; do
+	[ -s "$src/$f" ] || exit 0
 done
-# Refuse to install something that is not an ELF shared object / binary.
-[ "$(head -c 4 "$src/bin/ember-core.so" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ] || exit 0
+# Refuse to install something that is not an ELF shared object.
+[ "$(head -c 4 "$src/ember-core.so" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ] || exit 0
 
 backup="$EMBERDIR/backup/autoupdate-$(date '+%Y%m%d-%H%M%S')"
 mkdir -p "$backup" 2>/dev/null || exit 0
-for f in ember-core.so ember-library-inject.so pattern-refresh; do
+for f in ember-core.so ember-library-inject.so; do
 	cp -p "$EMBERDIR/$f" "$backup/$f" 2>/dev/null || true
 done
 
 replaced=0
-for f in ember-core.so ember-library-inject.so pattern-refresh; do
-	if cp "$src/bin/$f" "$EMBERDIR/.$f.new" 2>/dev/null \
+for f in ember-core.so ember-library-inject.so; do
+	if cp "$src/$f" "$EMBERDIR/.$f.new" 2>/dev/null \
 	   && chmod 755 "$EMBERDIR/.$f.new" 2>/dev/null \
 	   && mv -f "$EMBERDIR/.$f.new" "$EMBERDIR/$f" 2>/dev/null; then
 		replaced=$((replaced + 1))
@@ -145,7 +134,7 @@ for f in ember-core.so ember-library-inject.so pattern-refresh; do
 		rm -f "$EMBERDIR/.$f.new" 2>/dev/null || true
 	fi
 done
-if [ "$replaced" -ne 3 ]; then
+if [ "$replaced" -ne 2 ]; then
 	log "could not replace the payload for $tag; old files are in $backup"
 	exit 1
 fi

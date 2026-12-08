@@ -243,19 +243,42 @@ namespace CloudRPC
 		// the request's batch id (field 2) wrote a garbage CN into the store and
 		// every later changelist reported it. Field 2 is still read for the log
 		// line only.
-		if (appId != 0 && accountId != 0 && batchEResult == 1)
+		if (appId != 0 && accountId != 0)
 		{
-			const uint64_t next =
-			    CloudStore::changeNumber(root, accountId, appId) + 1;
-			if (CloudStore::setChangeNumberIfNewer(root, accountId, appId, next))
+			if (batchEResult != 1)
 			{
-				g_pLog->info("Cloud: app=%u change number -> %llu\n", appId,
-				             static_cast<unsigned long long>(next));
+				CloudStore::discardStaged(root, accountId, appId);
+				g_pLog->info("Cloud: app=%u discarded failed upload batch\n", appId);
 			}
 			else
 			{
-				g_pLog->info("Cloud: app=%u refused change number regression to %llu\n", appId,
-				             static_cast<unsigned long long>(next));
+				size_t committed = 0;
+				if (!CloudStore::commitStaged(root, accountId, appId, committed))
+				{
+					CloudStore::discardStaged(root, accountId, appId);
+					g_pLog->warn("Cloud: app=%u staged commit failed, batch discarded\n", appId);
+				}
+				else
+				{
+					if (committed > 0)
+					{
+						g_pLog->info("Cloud: app=%u committed staged batch (%zu file(s))\n",
+						             appId, committed);
+					}
+
+					const uint64_t next =
+					    CloudStore::changeNumber(root, accountId, appId) + 1;
+					if (CloudStore::setChangeNumberIfNewer(root, accountId, appId, next))
+					{
+						g_pLog->info("Cloud: app=%u change number -> %llu\n", appId,
+						             static_cast<unsigned long long>(next));
+					}
+					else
+					{
+						g_pLog->info("Cloud: app=%u refused change number regression to %llu\n", appId,
+						             static_cast<unsigned long long>(next));
+					}
+				}
 			}
 		}
 

@@ -64,6 +64,10 @@ namespace Cloud
 		std::error_code ec;
 		std::filesystem::create_directories(root, ec);
 
+		// A batch interrupted by a client exit has no owner any more. Drop its
+		// staging area so a later successful batch cannot publish those bytes.
+		CloudStore::discardAllStaged(root);
+
 		auto server = std::make_unique<CloudHTTP::Server>();
 
 		// The token is per-process, so a URL from an earlier session cannot be

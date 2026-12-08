@@ -48,6 +48,58 @@ namespace
 		return appDir(root, accountId, appId) / "blobs";
 	}
 
+	// `.ember` can never be a save path (isSafePath rejects it), so staging
+	// cannot collide with anything Steam uploads.
+	std::filesystem::path stagingDir(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId)
+	{
+		return appDir(root, accountId, appId) / ".ember" / "staging";
+	}
+
+	std::filesystem::path stagingManifest(const std::filesystem::path& root,
+		const uint32_t accountId, const uint32_t appId)
+	{
+		return stagingDir(root, accountId, appId) / "manifest";
+	}
+
+	std::filesystem::path stagingBlobDir(const std::filesystem::path& root,
+		const uint32_t accountId, const uint32_t appId)
+	{
+		return stagingDir(root, accountId, appId) / "blobs";
+	}
+
+	// tmp + rename: a reader sees either no blob or the complete one.
+	bool writeBlob(const std::filesystem::path& dir, const std::string& sha, const std::string& data)
+	{
+		std::error_code ec;
+		std::filesystem::create_directories(dir, ec);
+
+		const auto blob = dir / sha;
+		if (std::filesystem::exists(blob))
+		{
+			return true;
+		}
+
+		const auto tmp = blob.string() + ".tmp";
+		{
+			std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
+			if (!file.is_open())
+			{
+				return false;
+			}
+			file << data;
+			file.close();
+		}
+
+		std::filesystem::rename(tmp, blob, ec);
+		if (ec)
+		{
+			std::filesystem::remove(tmp, ec);
+			return false;
+		}
+
+		return true;
+	}
+
 	bool readText(const std::filesystem::path& path, std::string& out)
 	{
 		std::ifstream file(path, std::ios::binary);
@@ -91,13 +143,12 @@ namespace
 	}
 
 	// Caller holds the lock.
-	std::vector<CloudStore::Entry> listLocked(const std::filesystem::path& root,
-		const uint32_t accountId, const uint32_t appId)
+	std::vector<CloudStore::Entry> readEntries(const std::filesystem::path& manifest)
 	{
 		std::vector<CloudStore::Entry> entries;
 
 		std::string text;
-		if (!readText(manifestPath(root, accountId, appId), text))
+		if (!readText(manifest, text))
 		{
 			return entries;
 		}
@@ -119,6 +170,13 @@ namespace
 		});
 
 		return entries;
+	}
+
+	// Caller holds the lock.
+	std::vector<CloudStore::Entry> listLocked(const std::filesystem::path& root,
+		const uint32_t accountId, const uint32_t appId)
+	{
+		return readEntries(manifestPath(root, accountId, appId));
 	}
 }
 
@@ -351,6 +409,177 @@ namespace CloudStore
 		}
 
 		return PutResult::Stored;
+	}
+
+	PutResult stagePut(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
+		const std::string& path, const std::string& data, Entry& out)
+	{
+		if (!isSafePath(path))
+		{
+			return PutResult::Error;
+		}
+
+		const Lock lock;
+		const auto sha = Ember::sha256Hex(data);
+
+		if (!writeBlob(stagingBlobDir(root, accountId, appId), sha, data))
+		{
+			return PutResult::Error;
+		}
+
+		const auto staged = readEntries(stagingManifest(root, accountId, appId));
+		const auto pending = std::find_if(staged.begin(), staged.end(), [&path](const Entry& e) {
+			return e.path == path;
+		});
+
+		if (pending != staged.end() && pending->sha == sha && pending->size == data.size())
+		{
+			out = *pending;
+			return PutResult::Unchanged;
+		}
+
+		const auto existing = listLocked(root, accountId, appId);
+		const auto current = std::find_if(existing.begin(), existing.end(), [&path](const Entry& e) {
+			return e.path == path;
+		});
+
+		uint64_t timestamp = static_cast<uint64_t>(std::time(nullptr));
+		if (current != existing.end())
+		{
+			timestamp = current->timestamp;
+		}
+		else if (pending != staged.end())
+		{
+			timestamp = pending->timestamp;
+		}
+
+		std::ostringstream rebuilt;
+		for (const auto& e : staged)
+		{
+			if (e.path != path)
+			{
+				rebuilt << formatManifestLine(e);
+			}
+		}
+
+		out.path = path;
+		out.sha = sha;
+		out.size = data.size();
+		out.timestamp = timestamp;
+		rebuilt << formatManifestLine(out);
+
+		return writeText(stagingManifest(root, accountId, appId), rebuilt.str())
+			? PutResult::Stored : PutResult::Error;
+	}
+
+	bool commitStaged(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
+		size_t& committed)
+	{
+		committed = 0;
+		const Lock lock;
+
+		const auto staged = readEntries(stagingManifest(root, accountId, appId));
+		if (staged.empty())
+		{
+			std::error_code ec;
+			std::filesystem::remove_all(stagingDir(root, accountId, appId), ec);
+			return true;
+		}
+
+		// Verify every staged blob before touching the authoritative manifest.
+		const auto stagedBlobs = stagingBlobDir(root, accountId, appId);
+		for (const auto& entry : staged)
+		{
+			std::string bytes;
+			if (!readText(stagedBlobs / entry.sha, bytes) || Ember::sha256Hex(bytes) != entry.sha)
+			{
+				return false;
+			}
+		}
+
+		std::error_code ec;
+		const auto mainBlobs = blobDir(root, accountId, appId);
+		std::filesystem::create_directories(mainBlobs, ec);
+		for (const auto& entry : staged)
+		{
+			const auto destination = mainBlobs / entry.sha;
+			if (!std::filesystem::exists(destination))
+			{
+				std::filesystem::copy_file(stagedBlobs / entry.sha, destination, ec);
+				if (ec)
+				{
+					return false;
+				}
+			}
+		}
+
+		auto merged = listLocked(root, accountId, appId);
+		for (const auto& entry : staged)
+		{
+			const auto it = std::find_if(merged.begin(), merged.end(), [&entry](const Entry& e) {
+				return e.path == entry.path;
+			});
+			if (it != merged.end())
+			{
+				*it = entry;
+			}
+			else
+			{
+				merged.push_back(entry);
+			}
+		}
+
+		std::sort(merged.begin(), merged.end(), [](const Entry& a, const Entry& b) {
+			return a.path < b.path;
+		});
+
+		std::ostringstream text;
+		for (const auto& entry : merged)
+		{
+			text << formatManifestLine(entry);
+		}
+
+		if (!writeText(manifestPath(root, accountId, appId), text.str()))
+		{
+			return false;
+		}
+
+		std::filesystem::remove_all(stagingDir(root, accountId, appId), ec);
+		committed = staged.size();
+		return true;
+	}
+
+	void discardStaged(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId)
+	{
+		const Lock lock;
+		std::error_code ec;
+		std::filesystem::remove_all(stagingDir(root, accountId, appId), ec);
+	}
+
+	void discardAllStaged(const std::filesystem::path& root)
+	{
+		const Lock lock;
+		std::error_code ec;
+
+		if (!std::filesystem::is_directory(root, ec))
+		{
+			return;
+		}
+
+		for (auto& account : std::filesystem::directory_iterator(root, ec))
+		{
+			if (!account.is_directory(ec))
+			{
+				continue;
+			}
+			for (auto& app : std::filesystem::directory_iterator(account.path(), ec))
+			{
+				if (app.is_directory(ec))
+				{
+					std::filesystem::remove_all(app.path() / ".ember" / "staging", ec);
+				}
+			}
+		}
 	}
 
 	bool get(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,

@@ -71,6 +71,13 @@ test-cloudstore-cn:
 		-o /tmp/test_cloudstore_cn
 	/tmp/test_cloudstore_cn
 
+.PHONY: test-cloudstore-staging
+test-cloudstore-staging:
+	$(CXX) -std=c++20 -Wall -Wextra -Wpedantic -Werror -I src \
+		tools/test_cloudstore_staging.cpp src/feats/cloudstore.cpp src/feats/sha256.cpp \
+		-o /tmp/test_cloudstore_staging
+	/tmp/test_cloudstore_staging
+
 test-manifestdonor:
 	$(CXX) -std=c++20 -Wall -Wextra -Wpedantic -Werror \
 		tools/test_manifestdonor.cpp -o /tmp/test_manifestdonor

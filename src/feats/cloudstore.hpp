@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -71,6 +72,21 @@ namespace CloudStore
 	// may still be referenced, and the store is small.
 	bool remove(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
 		const std::string& path);
+
+	// Two-phase upload: bytes land in a staging area first and become visible
+	// to Steam (and to rclone) only when the batch is committed. An aborted or
+	// interrupted batch is discarded on the next start.
+	PutResult stagePut(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
+		const std::string& path, const std::string& data, Entry& out);
+
+	// Publishes every staged entry for an app: verifies the staged blobs, copies
+	// them into the content-addressed store, rewrites the manifest, then clears
+	// staging. False leaves staging intact and the manifest untouched.
+	bool commitStaged(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,
+		size_t& committed);
+
+	void discardStaged(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId);
+	void discardAllStaged(const std::filesystem::path& root);
 
 	uint64_t changeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId);
 	void setChangeNumber(const std::filesystem::path& root, const uint32_t accountId, const uint32_t appId,

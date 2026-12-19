@@ -139,7 +139,7 @@ int main(int argc, char** argv)
 #if defined(__x86_64__)
 	(void)resolveUnique(
 		client, "CUser::ProcessPendingLicenseUpdates",
-		"41 54 49 89 FC 55 53 8B 9F C8 24 00 00 83 EB 01 78 66 48 63 C3 48 8D 2C 80 48 C1 E5 04",
+		"41 54 49 89 FC 55 53 8B 9F 20 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
 		source);
 
 	(void)resolveUnique(
@@ -149,7 +149,7 @@ int main(int argc, char** argv)
 
 	const std::size_t ownership = resolveUnique(
 		ui, "CSteamApp::OwnershipFlagsReference",
-		"41 8B 56 1C 48 8B BD B8 E6 FF FF 48 8D 35 ? ? ? ? E8 ? ? ? ?",
+		"41 8B 56 1C 48 8D 35 ? ? ? ? 4C 89 FF E8 ? ? ? ?",
 		source);
 	if (ownership != std::string::npos)
 	{
@@ -184,7 +184,7 @@ int main(int argc, char** argv)
 
 	const std::size_t compat = resolveUnique(
 		client, "CUser::m_CompatManager",
-		"48 8D 83 58 4B 00 00 48 89 DE 48 89 C7 48 89 84 24 F0 00 00 00",
+		"48 8D 83 18 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
 		source);
 	if (compat != std::string::npos)
 	{
@@ -197,7 +197,7 @@ int main(int argc, char** argv)
 
 	(void)resolveUnique(
 		client, "CDepotDownloadMgr::BuildDepotDependency",
-		"41 57 4D 89 CF 41 56 49 89 FE 41 55 41 54 55 53 48 89 D3 48 81 EC 88 02 00 00",
+		"41 57 41 56 49 89 FE 41 55 41 54 55 53 48 89 D3 48 81 EC 88 02 00 00 48 8B 84 24 C0 02 00 00 89 74 24 38",
 		source);
 #else
 

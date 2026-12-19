@@ -894,7 +894,7 @@ namespace Patterns
 		Pattern_t OwnershipFlagsReference
 		{
 			"SteamUI::OwnershipFlagsReference",
-			"41 8B 56 1C 48 8B BD B8 E6 FF FF 48 8D 35 ? ? ? ? E8 ? ? ? ?",
+			"41 8B 56 1C 48 8D 35 ? ? ? ? 4C 89 FF E8 ? ? ? ?",
 			SigFollowMode::None,
 			&g_modSteamUI,
 			"Patterns::SteamUI::OwnershipFlagsReference"
@@ -998,7 +998,9 @@ namespace Patterns
 		Pattern_t RequestInternetServerList
 		{
 			"CSteamMatchmakingServers::RequestInternetServerList",
-			"55 48 89 E5 41 57 4C 8D 7F 68 41 56 41 55 45 89 C5 41 54 41 89 F4",
+			"55 48 89 E5 41 57 41 56 41 89 CE 41 55 49 89 D5 41 54 49 89 FC 53 48 83 EC 28 89 75 BC "
+			"44 89 45 B8 4C 89 4D B0 64 4C 8B 3C 25 28 00 00 00 4C 89 7D C8 4C 8D 7F 68 4C 89 FF "
+			"E8 ? ? ? ? BF 10 04 00 00 E8 ? ? ? ? 41 FF B4 24 80 01 00 00 31 C9",
 			SigFollowMode::None
 		};
 	}
@@ -1008,7 +1010,7 @@ namespace Patterns
 		Pattern_t Offset_CompatManager
 		{
 			"CUser::m_CompatManager",
-			"48 8D 83 58 4B 00 00 48 89 DE 48 89 C7 48 89 84 24 F0 00 00 00",
+			"48 8D 83 18 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
 			SigFollowMode::None,
 			nullptr,
 			"Patterns::CUser::Offset_CompatManager"
@@ -1017,7 +1019,7 @@ namespace Patterns
 		Pattern_t CheckAppOwnership
 		{
 			"CUser::CheckAppOwnership",
-			"41 57 41 56 49 89 D6 41 55 41 54 55 53 48 89 FB 48 81 EC B8 00 00 00",
+			"41 57 41 56 41 55 41 54 55 48 89 D5 53 48 81 EC C8 00 00 00 48 8B 05 ? ? ? ? 48 89 7C 24 08",
 			SigFollowMode::None
 		};
 
@@ -1030,7 +1032,7 @@ namespace Patterns
 		Pattern_t PostCallback
 		{
 			"CSteamEngine::PostCallback",
-			"E8 ? ? ? ? 48 81 C3 E8 23 00 00 48 89 DF E8 ? ? ? ? 84 C0",
+			"E8 ? ? ? ? 41 39 9D ? ? ? ? 7E",
 			SigFollowMode::Relative,
 			nullptr,
 			"Patterns::CUser::PostCallback"
@@ -1060,14 +1062,14 @@ namespace Patterns
 		Pattern_t ProcessPendingLicenseUpdates
 		{
 			"CUser::ProcessPendingLicenseUpdates",
-			"41 54 49 89 FC 55 53 8B 9F C8 24 00 00 83 EB 01 78 66 48 63 C3 48 8D 2C 80 48 C1 E5 04",
+			"41 54 49 89 FC 55 53 8B 9F 20 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
 			SigFollowMode::None
 		};
 
 		Pattern_t NotifyLicensesUpdated
 		{
 			"CUser::NotifyLicensesUpdated",
-			"41 57 41 56 41 55 41 54 55 53 48 81 EC 08 02 00 00 44 8B 8F C4 23 00 00",
+			"41 57 41 56 41 55 41 54 55 53 48 81 EC 08 02 00 00 44 8B 97 1C 25 00 00 48 89 7C 24 20",
 			SigFollowMode::None
 		};
 	}
@@ -1077,7 +1079,8 @@ namespace Patterns
 		Pattern_t GetOrAddAppData
 		{
 			"CAppInfoCache::GetOrAddAppData",
-			"41 57 41 56 41 55 41 54 49 89 FC 55 89 F5 53 48 83 EC 18 48 8B 05 ? ? ? ?",
+			"41 57 41 56 41 55 41 54 49 89 FC 55 89 F5 53 48 83 EC 18 48 8B 05 ? ? ? ? 64 48 8B 1C 25 28 00 00 00 "
+			"48 89 5C 24 08 89 D3",
 			SigFollowMode::None
 		};
 
@@ -1151,7 +1154,7 @@ namespace Patterns
 		Pattern_t BLoggedOn
 		{
 			"IClientUser::BLoggedOn",
-			"8B 47 48 C3 CC CC CC CC CC CC CC CC CC CC CC CC 8B 87 40 06 00 00",
+			"8B 47 48 C3 CC CC CC CC CC CC CC CC CC CC CC CC 8B 87 ? ? 00 00 C3",
 			SigFollowMode::None
 		};
 		Pattern_t BUpdateAppOwnershipTicket
@@ -1169,7 +1172,8 @@ namespace Patterns
 		Pattern_t IsUserSubscribedAppInTicket
 		{
 			"IClientUser::IsUserSubscribedAppInTicket",
-			"8B 87 1C 26 00 00 85 C0 0F 84 ? ? ? ? 41 57 49 89 FF 41 56 41 89 F6 41 55",
+			"8B 87 20 26 00 00 85 C0 7E ? 41 54 41 89 F4 55 48 89 FD 53 31 DB EB ? 0F 1F 84 00 00 00 00 00 "
+			"48 83 C3 01 39 D8",
 			SigFollowMode::None
 		};
 		Pattern_t RequiresLegacyCDKey
@@ -1195,7 +1199,7 @@ namespace Patterns
 		Pattern_t RunIPCFrame
 		{
 			"IClientUserStats::RunIPCFrame",
-			"55 48 89 E5 41 57 41 56 41 55 49 89 FD 41 54 53 48 89 F3 48 81 EC D8 00 00 00",
+			"55 48 89 E5 41 57 41 56 41 55 49 89 FD 41 54 53 48 89 F3 48 81 EC ? ? 00 00",
 			SigFollowMode::None
 		};
 	}
@@ -1215,7 +1219,7 @@ namespace Patterns
 		Pattern_t Grow
 		{
 			"CUtlMemory::Grow",
-			"E8 ? ? ? ? 8B 45 10 8D 70 01 EB 95 66 0F 1F 44 00 00 29 C6",
+			"E8 ? ? ? ? 8B 45 10 8D 70 01 EB ? E8 ? ? ? ? 84 C0 74 ? CC",
 			SigFollowMode::Relative
 		};
 	}
@@ -1237,7 +1241,7 @@ namespace Patterns
 		Pattern_t BuildDepotDependency
 		{
 			"CDepotDownloadMgr::BuildDepotDependency",
-			"41 57 4D 89 CF 41 56 49 89 FE 41 55 41 54 55 53 48 89 D3 48 81 EC 88 02 00 00",
+			"41 57 41 56 49 89 FE 41 55 41 54 55 53 48 89 D3 48 81 EC 88 02 00 00 48 8B 84 24 C0 02 00 00 89 74 24 38",
 			SigFollowMode::None
 		};
 		Pattern_t OnChunkUnpackedStack
@@ -1285,7 +1289,7 @@ namespace Patterns
 		Pattern_t Offset_GetPipeIndex
 		{
 			"IClientUtils::m_PipeIndex",
-			"8B B7 D8 EF FF FF 83 F8 FF 74 32 48 8B 8F ? ? 00 00 EB 0D",
+			"8B B7 ? ? ? ? 64 48 8B 1C 25 ? ? ? ? 48 89 5C 24 ? 48 89 FB 48 81 EF",
 			SigFollowMode::None,
 			nullptr,
 			"Patterns::IClientUtils::Offset_GetPipeIndex"

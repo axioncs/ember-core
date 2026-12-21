@@ -908,6 +908,12 @@ static void hkClientApps_RunIPCFrame(void* pClientApps, void* a1, void* a2, void
 		g_pLog->debug("IClientApps->vft at %p\n", vft->vtable);
 
 		hooked = true;
+
+		// The boot-time live appinfo request is deferred while the client's
+		// app manager is not up yet; this is the first frame that can carry
+		// it. Without the retry a deferred request dies for the whole
+		// session and added games never reach the library.
+		PackagePatch::retryPendingAppInfoRequests();
 	}
 
 	AffTrace::FrameGuard frame;

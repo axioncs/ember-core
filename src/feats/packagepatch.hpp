@@ -31,4 +31,6 @@ namespace PackagePatch
 	bool runtimeRefreshPending() noexcept;
 
 	void reprocessCurrentState() noexcept;
+
+	void retryPendingAppInfoRequests();
 }

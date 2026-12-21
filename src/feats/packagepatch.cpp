@@ -1108,4 +1108,32 @@ namespace PackagePatch
 			return;
 		}
 	}
+
+	void retryPendingAppInfoRequests()
+	{
+		try
+		{
+			std::uint64_t generation = 0;
+			std::vector<std::uint32_t> appIds;
+			{
+				std::lock_guard<std::mutex> lock(g_seededMutex);
+				if (!g_hasDesiredSnapshot)
+					return;
+				generation = g_desiredSnapshot.generation;
+				appIds = g_desiredSnapshot.appInfoRequestIds;
+			}
+			if (appIds.empty())
+				return;
+			g_pLog->info(
+				"PackagePatch: retrying deferred live appinfo request "
+				"generation %llu after the client app manager latched\n",
+				static_cast<unsigned long long>(generation));
+			requestLiveAppInfo(generation, appIds);
+		}
+		catch (...)
+		{
+
+			return;
+		}
+	}
 }

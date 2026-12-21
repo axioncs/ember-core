@@ -10,6 +10,9 @@
 #include "yaml-cpp/node/node.h"
 #include "yaml-cpp/yaml.h"
 
+#include <set>
+#include <string>
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -82,6 +85,7 @@ public:
 		ParsingException
 	};
 	MTVariable<ELoadError> __loadErrors;
+	std::set<std::string> __missingKeys;
 
 	MTVariable<std::unordered_set<uint32_t>> appIds;
 
@@ -149,7 +153,7 @@ public:
 	std::unordered_set<uint32_t> discoverStPluginAppIds();
 	std::unordered_set<uint32_t> loadLuaAppIdsYaml();
 
-	void setError(ELoadError err);
+	void setError(ELoadError err, const char* missingKey = nullptr);
 	bool loadSettings();
 
 	template<typename T>
@@ -158,7 +162,7 @@ public:
 		if (!node[name])
 		{
 
-			setError(ELoadError::MissingKey);
+			setError(ELoadError::MissingKey, name);
 			return defVal;
 		}
 
@@ -174,7 +178,7 @@ public:
 		if (!node)
 		{
 
-			setError(ELoadError::MissingKey);
+			setError(ELoadError::MissingKey, name);
 			return list;
 		}
 
@@ -209,7 +213,7 @@ public:
 		if (!node)
 		{
 
-			setError(ELoadError::MissingKey);
+			setError(ELoadError::MissingKey, name);
 			return map;
 		}
 

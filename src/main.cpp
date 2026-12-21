@@ -267,10 +267,23 @@ static void setup()
 		const auto candidate = AppInfoVdf::findExistingPath();
 		if (candidate.empty())
 		{
+			const auto sharded = AppInfoVdf::findShardedCacheDir();
+			if (!sharded.empty())
+			{
 
-			g_pLog->warn(
-			    "AppInfoProvision: no Steam appinfo cache found; managed games "
-			    "cannot be prepared this boot (open Steam once to create it)\n");
+				g_pLog->info(
+				    "AppInfoProvision: client appinfo cache is sharded (%s); "
+				    "boot-time monolithic provisioning is skipped and CM/PICS "
+				    "provisioning stays active\n",
+				    sharded.c_str());
+			}
+			else
+			{
+
+				g_pLog->warn(
+				    "AppInfoProvision: no Steam appinfo cache found; managed games "
+				    "cannot be prepared this boot (open Steam once to create it)\n");
+			}
 		}
 		else
 		{

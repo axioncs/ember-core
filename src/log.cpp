@@ -6,10 +6,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <dlfcn.h>
+#include <filesystem>
 #include <memory>
 
 namespace
 {
+	constexpr std::uint64_t kMaxLogBytes = 32ULL << 20;
+
 	bool sendDbusNotification(const char* appName, const char* summary,
 	                          const char* body, int32_t timeoutMs)
 	{
@@ -97,11 +100,33 @@ using std::chrono::duration_cast;
 
 CLog::CLog(const char* path) : path(path)
 {
+	// Cap the log by rotating at open (rename to <log>.1), never by
+	// truncating in place: another opener keeps writing at its old offset
+	// and leaves the file sparse, which turns every later grep into
+	// "binary file matches".
+	bool rotated = false;
+	{
+		std::error_code ec;
+		const auto size = std::filesystem::file_size(path, ec);
+		if (!ec && size > kMaxLogBytes)
+		{
+			const std::string previous = std::string(path) + ".1";
+			std::filesystem::rename(path, previous, ec);
+			if (!ec) rotated = true;
+		}
+	}
 
 	ofstream = std::ofstream(path, std::ios::out | std::ios::app);
 	if (!ofstream.is_open())
 	{
 		throw std::runtime_error("Unable to open logfile!");
+	}
+	if (rotated)
+	{
+		ofstream << "[Info] log rotated: previous log exceeded "
+		         << (kMaxLogBytes >> 20) << " MB and was moved to " << path
+		         << ".1\n";
+		ofstream.flush();
 	}
 
 	const char* loc = getenv("LC_ALL");

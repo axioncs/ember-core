@@ -25,6 +25,11 @@ namespace AppInfoVdf
 
 	std::string findExistingPath();
 
+	// The current client stores appinfo in appcache/appinfo/appinfo_NN.vdf
+	// shards instead of the monolithic appinfo.vdf. Returned so callers can
+	// tell "client moved the cache" apart from "no cache at all".
+	std::string findShardedCacheDir();
+
 	bool injectApp(const std::string& path,
 	               uint32_t appid,
 	               uint32_t changeNumber,

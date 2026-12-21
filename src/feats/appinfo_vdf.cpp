@@ -935,6 +935,32 @@ std::string findExistingPath()
 	return {};
 }
 
+std::string findShardedCacheDir()
+{
+	const char* home = std::getenv("HOME");
+	if (!home) return {};
+	static const char* suffixes[] = {
+		"/.steam/steam/appcache/appinfo",
+		"/.steam/debian-installation/appcache/appinfo",
+		"/.local/share/Steam/appcache/appinfo",
+	};
+	for (const char* suffix : suffixes)
+	{
+		const std::string candidate = std::string(home) + suffix;
+		std::error_code ec;
+		if (!std::filesystem::is_directory(candidate, ec)) continue;
+		for (const auto& entry :
+		     std::filesystem::directory_iterator(candidate, ec))
+		{
+			if (ec) break;
+			if (!entry.is_regular_file()) continue;
+			if (entry.path().filename().string().rfind("appinfo_", 0) == 0)
+				return candidate;
+		}
+	}
+	return {};
+}
+
 bool injectApp(const std::string& path,
                uint32_t appid,
                uint32_t changeNumber,

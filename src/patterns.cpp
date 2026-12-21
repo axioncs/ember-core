@@ -791,7 +791,6 @@ bool Patterns::init()
 	SteamUI::AppControllerRunFrame.optional = true;
 	SteamUI::GetAppByID.optional = true;
 	SteamUI::MarkAppChange.optional = true;
-	SteamUI::BuildCompleteAppOverviewChange.optional = true;
 	SteamUI::OwnershipFlagsReference.optional = true;
 
 	loadActiveCatalogs();
@@ -880,15 +879,6 @@ namespace Patterns
 			SigFollowMode::None,
 			&g_modSteamUI,
 			"Patterns::SteamUI::MarkAppChange"
-		};
-
-		Pattern_t BuildCompleteAppOverviewChange
-		{
-			"SteamUI::BuildCompleteAppOverviewChange",
-			"41 57 41 56 41 55 41 54 55 48 89 F5 53 48 89 FB 48 81 EC D8 00 00 00 48 89 54 24 40",
-			SigFollowMode::None,
-			&g_modSteamUI,
-			"Patterns::SteamUI::BuildCompleteAppOverviewChange"
 		};
 
 		Pattern_t OwnershipFlagsReference
@@ -1398,15 +1388,6 @@ namespace Patterns
 			SigFollowMode::None,
 			&g_modSteamUI,
 			"Patterns::SteamUI::MarkAppChange"
-		};
-
-		Pattern_t BuildCompleteAppOverviewChange
-		{
-			"BuildCompleteAppOverviewChange",
-			"55 89 E5 57 56 53 E8 ? ? ? ? 81 C3 ? ? ? ? 81 EC 8C 00 00 00 8B 7D 08 89 5D A4 E8 ? ? ? ? 84 C0",
-			SigFollowMode::None,
-			&g_modSteamUI,
-			"Patterns::SteamUI::BuildCompleteAppOverviewChange"
 		};
 
 		Pattern_t OwnershipFlagsReference

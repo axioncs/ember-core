@@ -324,8 +324,12 @@ CConfig::~CConfig()
 	}
 }
 
-void CConfig::setError(ELoadError err)
+void CConfig::setError(ELoadError err, const char* missingKey)
 {
+	if (err == ELoadError::MissingKey && missingKey && missingKey[0])
+	{
+		__missingKeys.insert(missingKey);
+	}
 	if (__loadErrors.get() > err)
 	{
 		return;
@@ -368,6 +372,7 @@ bool CConfig::loadSettings()
 	}
 
 	__loadErrors = ELoadError::None;
+	__missingKeys.clear();
 
 	dlcData = dlcData.empty();
 	Apps::setConfiguredAppDlcIds({});
@@ -610,11 +615,6 @@ bool CConfig::loadSettings()
 				configuredDlcIds.size());
 		}
 	}
-	else
-	{
-
-		setError(ELoadError::MissingKey);
-	}
 
 	const auto denuvoGamesNode = node["DenuvoGames"];
 	if (denuvoGamesNode)
@@ -644,11 +644,6 @@ bool CConfig::loadSettings()
 		}
 
 		denuvoGames.set(_denuvoGames);
-	}
-	else
-	{
-
-		setError(ELoadError::MissingKey);
 	}
 
 	{
@@ -715,8 +710,20 @@ bool CConfig::loadSettings()
 	switch(__loadErrors.get())
 	{
 		case ELoadError::MissingKey:
-			g_pLog->notify("Issues during config loading encountered! Missing key(s)");
+		{
+			std::string keys;
+			for (const auto& key : __missingKeys)
+			{
+				if (!keys.empty()) keys += ", ";
+				keys += key;
+			}
+			const std::string suffix = keys.empty() ? std::string()
+			                                        : ": " + keys;
+			g_pLog->notify(
+			    "Issues during config loading encountered! Missing key(s)%s",
+			    suffix.c_str());
 			break;
+		}
 		case ELoadError::ParsingException:
 			g_pLog->notify("Issues during config loading encountered! Parsing error(s)");
 			break;

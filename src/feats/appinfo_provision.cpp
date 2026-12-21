@@ -3202,6 +3202,21 @@ std::vector<DlcMetadataWork> discoverDlcMetadataWork(
 	return work;
 }
 
+// Rebuild the discovered DLC set from the validated cache pairs. Call after
+// any pass that may have (re)written a pair: a pair written mid-boot is
+// otherwise invisible to the set until the next boot or a metadata
+// publication, and the ticket stamp reads the set.
+void refreshDiscoveredDlcIds()
+{
+	bool complete = false;
+	DlcInjectionIds allDlc;
+	{
+		std::lock_guard<std::mutex> passLock(g_provisionPassMu);
+		allDlc = collectDlcAppIdsForAddedApps(&complete);
+	}
+	if (complete) Apps::setDiscoveredAppDlcIds(allDlc.appDlc);
+}
+
 void enrichAndPublishDlcMetadata(
 	const std::string& appinfoVdfPath,
 	const std::vector<RefreshRequest>& publishedBases)
@@ -3391,13 +3406,7 @@ void enrichAndPublishDlcMetadata(
 	}
 	if (publishedBasesCount == 0) return;
 
-	bool complete = false;
-	DlcInjectionIds allDlc;
-	{
-		std::lock_guard<std::mutex> passLock(g_provisionPassMu);
-		allDlc = collectDlcAppIdsForAddedApps(&complete);
-	}
-	if (complete) Apps::setDiscoveredAppDlcIds(allDlc.appDlc);
+	refreshDiscoveredDlcIds();
 	g_pLog->info(
 		"AppInfoProvision: published %zu validated DLC metadata record(s) for %zu base app(s)\n",
 		liveApps.size(), publishedBasesCount);
@@ -3427,6 +3436,7 @@ RefreshWorkerStartResult startRefreshWorker(
 					ScopedNotifySuppression suppression;
 					BootProf::Span profile(g_pLog.get(), "provision.async");
 					(void)provisionRequestedApps(path, requests, false);
+					refreshDiscoveredDlcIds();
 				},
 				[]
 				{
@@ -3545,6 +3555,7 @@ DlcInjectionIds collectDlcAppIdsForAddedApps(bool* complete)
 
 	const auto manifestDepotIds = collectValidManifestDepotIds();
 
+	uint32_t rejectedPairs = 0;
 	for (uint32_t appId : added)
 	{
 		if (terminalApps.count(appId) != 0) continue;
@@ -3553,13 +3564,14 @@ DlcInjectionIds collectDlcAppIdsForAddedApps(bool* complete)
 		std::string wire;
 		if (!readValidatedCacheBufferLocked(appId, wire, validationDiag))
 		{
+			++rejectedPairs;
 
 			if (g_pLog)
 				g_pLog->info(
 				    "AppInfoProvision: DLC snapshot rejected cache pair for app=%u "
-				    "(%s); DLC injection stays on its previous set this pass\n",
+				    "(%s); continuing with the remaining apps\n",
 				    appId, validationDiag.c_str());
-			return {};
+			continue;
 		}
 
 		const auto grouped = extractDlcAppIdsBySource(wire, appId);
@@ -3607,7 +3619,11 @@ DlcInjectionIds collectDlcAppIdsForAddedApps(bool* complete)
 			selected.appDlc.size(), added.size(), selected.package0.size(),
 			selected.appDlc.size(), ids.c_str());
 	}
-	if (complete) *complete = true;
+	// A rejected pair no longer aborts the pass. Adopt what was collected:
+	// a partial set beats the empty set at boot, and the next complete pass
+	// converges. Keep the previous set only when nothing was collected and
+	// something was rejected.
+	if (complete) *complete = (rejectedPairs == 0) || !selected.appDlc.empty();
 	return selected;
 }
 

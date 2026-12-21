@@ -384,7 +384,7 @@ static uint32_t hkSteamEngine_ProcessIPCFrame(
 
 	EIPCCmd cmd{};
 	std::memcpy(&cmd, pBufIn->mem.base, sizeof(cmd));
-	g_pLog->info("hkIPC: enter pipe=%u cmd=%u\n", hPipe, static_cast<unsigned int>(cmd));
+	g_pLog->debug("hkIPC: enter pipe=%u cmd=%u\n", hPipe, static_cast<unsigned int>(cmd));
 	const bool log = g_config.extendedLogging.get();
 	if (log)
 	{
@@ -437,6 +437,12 @@ static uint32_t hkSteamEngine_ProcessIPCFrame(
 				{
 					g_currentSteamId = id;
 					StatsPolicy::setAccount(id.accountId());
+					// `ember doctor` greps the log for this line to report the
+					// ownership layer; the wording is a two-repo contract.
+					g_pLog->info(
+					    "Ticket: Captured SteamID %llu (account %u)\n",
+					    static_cast<unsigned long long>(id.steamId64),
+					    static_cast<unsigned int>(id.accountId()));
 				}
 
 				const CSteamId newId =
@@ -489,7 +495,7 @@ static uint32_t hkSteamEngine_ProcessIPCFrame(
 			g_processMap.erase(hPipe);
 		}
 	}
-	g_pLog->info("hkIPC: leave pipe=%u cmd=%u ret=%u\n", hPipe, static_cast<unsigned int>(cmd), ret);
+	g_pLog->debug("hkIPC: leave pipe=%u cmd=%u ret=%u\n", hPipe, static_cast<unsigned int>(cmd), ret);
 	return ret;
 }
 

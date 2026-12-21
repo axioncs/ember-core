@@ -3075,6 +3075,19 @@ std::vector<std::uint32_t> publishRuntimeAppInfo(
 	AppInfoState::publishAuthoritative(locallyAuthoritativeApps(
 		managed, g_config.addedAppIds.get()));
 
+	if (appinfoVdfPath.empty())
+	{
+		// Sharded appinfo cache: there is no monolithic vdf to splice into
+		// and no disk reload to trigger. The prepared-base publication
+		// injects the app into package 0 and reconciles licenses; the client
+		// then fetches the app's appinfo via PICS, which this cache answers.
+		g_pLog->info(
+			"AppInfoProvision: publishing %zu app(s) via prepared base "
+			"(sharded appinfo cache; no vdf splice)\n",
+			selected.size());
+		return selected;
+	}
+
 	if (AppInfoVdf::injectCachedApps(appinfoVdfPath, scoped) == 0)
 	{
 		g_pLog->warn(

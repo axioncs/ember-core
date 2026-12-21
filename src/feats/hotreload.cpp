@@ -247,34 +247,36 @@ bool publishLocked(
 
 	if (allowBackgroundRefresh && (!added.empty() || !locallyChanged.empty()))
 	{
+		// The path is empty on a sharded appinfo cache (no monolithic
+		// appinfo.vdf); provisioning works regardless, and the publish step
+		// delivers through the prepared base instead of a vdf splice. Gating
+		// this on the monolithic path silently killed live additions on
+		// sharded-cache clients: added apps stayed metadata-pending forever.
 		const std::string appinfoPath = AppInfoVdf::findExistingPath();
-		if (!appinfoPath.empty())
-		{
 
-			std::unordered_set<std::uint32_t> addedSet(added.begin(), added.end());
-			std::vector<AppInfoProvision::RefreshRequest> requests;
-			requests.reserve(added.size() + locallyChanged.size());
-			for (const std::uint32_t appId : added)
-			{
-				const auto publication =
-					AppInfoProvision::snapshotCachePublication(appId);
-				state.managedGenerations[appId] = publication.generation;
-				requests.push_back({appId, 0, publication.generation,
-					AppInfoProvision::reasonMask(
-						AppInfoProvision::RefreshReason::HotAdd), true, true});
-			}
-			for (const std::uint32_t appId : locallyChanged)
-			{
-				if (addedSet.count(appId) != 0) continue;
-				const auto publication =
-					AppInfoProvision::snapshotCachePublication(appId);
-				state.managedGenerations[appId] = publication.generation;
-				requests.push_back({appId, 0, publication.generation,
-					AppInfoProvision::reasonMask(
-						AppInfoProvision::RefreshReason::LocalInputs), true, true});
-			}
-			AppInfoProvision::refreshInBackground(appinfoPath, requests);
+		std::unordered_set<std::uint32_t> addedSet(added.begin(), added.end());
+		std::vector<AppInfoProvision::RefreshRequest> requests;
+		requests.reserve(added.size() + locallyChanged.size());
+		for (const std::uint32_t appId : added)
+		{
+			const auto publication =
+				AppInfoProvision::snapshotCachePublication(appId);
+			state.managedGenerations[appId] = publication.generation;
+			requests.push_back({appId, 0, publication.generation,
+				AppInfoProvision::reasonMask(
+					AppInfoProvision::RefreshReason::HotAdd), true, true});
 		}
+		for (const std::uint32_t appId : locallyChanged)
+		{
+			if (addedSet.count(appId) != 0) continue;
+			const auto publication =
+				AppInfoProvision::snapshotCachePublication(appId);
+			state.managedGenerations[appId] = publication.generation;
+			requests.push_back({appId, 0, publication.generation,
+				AppInfoProvision::reasonMask(
+					AppInfoProvision::RefreshReason::LocalInputs), true, true});
+		}
+		AppInfoProvision::refreshInBackground(appinfoPath, requests);
 	}
 
 	return true;

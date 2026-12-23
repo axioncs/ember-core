@@ -139,7 +139,7 @@ int main(int argc, char** argv)
 #if defined(__x86_64__)
 	(void)resolveUnique(
 		client, "CUser::ProcessPendingLicenseUpdates",
-		"41 54 49 89 FC 55 53 8B 9F 20 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
+		"41 54 49 89 FC 55 53 8B 9F 58 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
 		source);
 
 	(void)resolveUnique(
@@ -184,7 +184,7 @@ int main(int argc, char** argv)
 
 	const std::size_t compat = resolveUnique(
 		client, "CUser::m_CompatManager",
-		"48 8D 83 18 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
+		"48 8D 83 50 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
 		source);
 	if (compat != std::string::npos)
 	{

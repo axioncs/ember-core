@@ -1000,7 +1000,7 @@ namespace Patterns
 		Pattern_t Offset_CompatManager
 		{
 			"CUser::m_CompatManager",
-			"48 8D 83 18 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
+			"48 8D 83 50 4D 00 00 48 89 DE 48 89 C7 48 89 84 24 E8 00 00 00",
 			SigFollowMode::None,
 			nullptr,
 			"Patterns::CUser::Offset_CompatManager"
@@ -1052,14 +1052,14 @@ namespace Patterns
 		Pattern_t ProcessPendingLicenseUpdates
 		{
 			"CUser::ProcessPendingLicenseUpdates",
-			"41 54 49 89 FC 55 53 8B 9F 20 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
+			"41 54 49 89 FC 55 53 8B 9F 58 26 00 00 83 EB 01 78 ? 48 63 C3 48 8D 2C 80 48 C1 E5 04",
 			SigFollowMode::None
 		};
 
 		Pattern_t NotifyLicensesUpdated
 		{
 			"CUser::NotifyLicensesUpdated",
-			"41 57 41 56 41 55 41 54 55 53 48 81 EC 08 02 00 00 44 8B 97 1C 25 00 00 48 89 7C 24 20",
+			"41 57 41 56 41 55 41 54 55 53 48 81 EC 08 02 00 00 44 8B 97 54 25 00 00 48 89 7C 24 20",
 			SigFollowMode::None
 		};
 	}
@@ -1162,7 +1162,7 @@ namespace Patterns
 		Pattern_t IsUserSubscribedAppInTicket
 		{
 			"IClientUser::IsUserSubscribedAppInTicket",
-			"8B 87 20 26 00 00 85 C0 7E ? 41 54 41 89 F4 55 48 89 FD 53 31 DB EB ? 0F 1F 84 00 00 00 00 00 "
+			"8B 87 58 26 00 00 85 C0 7E ? 41 54 41 89 F4 55 48 89 FD 53 31 DB EB ? 0F 1F 84 00 00 00 00 00 "
 			"48 83 C3 01 39 D8",
 			SigFollowMode::None
 		};

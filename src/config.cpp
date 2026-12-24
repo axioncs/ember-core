@@ -63,6 +63,12 @@ namespace
 			f.flush();
 			if (!f.good()) return false;
 		}
+		std::error_code pc;
+		// config.yaml carries app tokens and CD keys: tighten the temp file so
+		// the rename publishes it already owner-only.
+		std::filesystem::permissions(tmp,
+		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+		    std::filesystem::perms::none, pc);
 		std::error_code ec;
 		std::filesystem::rename(tmp, path, ec);
 		if (ec)
@@ -193,6 +199,10 @@ bool CConfig::createFile()
 				return false;
 			}
 
+			std::error_code dc;
+			std::filesystem::permissions(dir,
+			    std::filesystem::perms::owner_all,
+			    std::filesystem::perms::none, dc);
 			g_pLog->debug("Created config directory at %s\n", dir.c_str());
 		}
 
@@ -207,6 +217,10 @@ bool CConfig::createFile()
 		fputs(defaultConfig, file);
 		fflush(file);
 		fclose(file);
+		std::error_code fc;
+		std::filesystem::permissions(path,
+		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+		    std::filesystem::perms::none, fc);
 	}
 
 	return true;

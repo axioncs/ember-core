@@ -65,10 +65,10 @@ namespace
 		}
 		std::error_code pc;
 		// config.yaml carries app tokens and CD keys: tighten the temp file so
-		// the rename publishes it already owner-only.
+		// the rename publishes it already owner-only. The 3-arg form replaces
+		// every permission bit, which is exactly the intent.
 		std::filesystem::permissions(tmp,
-		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-		    std::filesystem::perms::none, pc);
+		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, pc);
 		std::error_code ec;
 		std::filesystem::rename(tmp, path, ec);
 		if (ec)
@@ -200,9 +200,7 @@ bool CConfig::createFile()
 			}
 
 			std::error_code dc;
-			std::filesystem::permissions(dir,
-			    std::filesystem::perms::owner_all,
-			    std::filesystem::perms::none, dc);
+			std::filesystem::permissions(dir, std::filesystem::perms::owner_all, dc);
 			g_pLog->debug("Created config directory at %s\n", dir.c_str());
 		}
 
@@ -219,8 +217,7 @@ bool CConfig::createFile()
 		fclose(file);
 		std::error_code fc;
 		std::filesystem::permissions(path,
-		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-		    std::filesystem::perms::none, fc);
+		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, fc);
 	}
 
 	return true;

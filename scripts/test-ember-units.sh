@@ -83,10 +83,15 @@ if grep -q -- "ui watch" "$ECU_UNIT_DIR/$ECU_UI_SERVICE" 2>/dev/null; then
 else
 	bad "ui-watch does not invoke 'ember ui watch'"
 fi
-if grep -q -- "cloud push" "$ECU_UNIT_DIR/$ECU_CLOUD_SERVICE" 2>/dev/null; then
-	ok "cloud-push actually runs 'ember cloud push'"
+if grep -q '^ExecStart=.* cloud push --yes$' "$ECU_UNIT_DIR/$ECU_CLOUD_SERVICE" 2>/dev/null; then
+	ok "cloud-push automatic timer passes --yes explicitly"
 else
-	bad "cloud-push does not invoke 'ember cloud push'"
+	bad "cloud-push ExecStart is not '<cli> cloud push --yes'"
+fi
+if ! grep -q -- '--yes' "$ECU_UNIT_DIR/$ECU_UI_SERVICE" 2>/dev/null; then
+	ok "ui-watch carries no sync authorization"
+else
+	bad "ui-watch unexpectedly carries --yes"
 fi
 
 # ── the timer must be persistent, or a machine that was off loses a save ────

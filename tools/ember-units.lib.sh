@@ -117,7 +117,12 @@ Documentation=https://github.com/axioncs/ember
 
 [Service]
 Type=oneshot
-ExecStart=$cli cloud push
+# The automatic timer is explicitly opt-in: enabling it authorizes sync to
+# make the remote match this machine, deleting remote files that no longer
+# exist locally. A timer has no terminal to confirm at, so --yes carries that
+# authorization; manual `ember cloud push` still stops for confirmation when
+# it would delete anything.
+ExecStart=$cli cloud push --yes
 # rclone talks to a remote provider; give a slow link room, but never let a
 # hung transfer wedge the timer.
 TimeoutStartSec=600

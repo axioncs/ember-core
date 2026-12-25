@@ -1,5 +1,6 @@
 #include "config.hpp"
 #include "config_path.hpp"
+#include "config_perms.hpp"
 
 #include "afftrace.hpp"
 #include "confload.hpp"
@@ -55,28 +56,9 @@ namespace
 
 	bool writeFileTextAtomic(const std::string& path, const std::string& text)
 	{
-		const std::string tmp = path + ".emberheal.tmp";
-		{
-			std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-			if (!f.is_open()) return false;
-			f << text;
-			f.flush();
-			if (!f.good()) return false;
-		}
-		std::error_code pc;
-		// config.yaml carries app tokens and CD keys: tighten the temp file so
-		// the rename publishes it already owner-only. The 3-arg form replaces
-		// every permission bit, which is exactly the intent.
-		std::filesystem::permissions(tmp,
-		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, pc);
-		std::error_code ec;
-		std::filesystem::rename(tmp, path, ec);
-		if (ec)
-		{
-			std::filesystem::remove(tmp, ec);
-			return false;
-		}
-		return true;
+		// Enforcement and failure reporting live in config_perms so the same
+		// contract is unit-testable without dragging in the logging stack.
+		return EmberConfigPerms::writeFileTextAtomicOwnerOnly(path, text);
 	}
 }
 
@@ -199,8 +181,12 @@ bool CConfig::createFile()
 				return false;
 			}
 
-			std::error_code dc;
-			std::filesystem::permissions(dir, std::filesystem::perms::owner_all, dc);
+			if (!EmberConfigPerms::makeDirOwnerOnly(dir))
+			{
+				g_pLog->notify("Created config directory %s but could not restrict it to the owner!\n", dir.c_str());
+				g_pLog->notifyUser(UserMsg::ConfigWriteFailed);
+				return false;
+			}
 			g_pLog->debug("Created config directory at %s\n", dir.c_str());
 		}
 
@@ -215,9 +201,17 @@ bool CConfig::createFile()
 		fputs(defaultConfig, file);
 		fflush(file);
 		fclose(file);
-		std::error_code fc;
-		std::filesystem::permissions(path,
-		    std::filesystem::perms::owner_read | std::filesystem::perms::owner_write, fc);
+		if (!EmberConfigPerms::makeFileOwnerOnly(path))
+		{
+			// The file we just created cannot be restricted to the owner:
+			// remove it rather than leave a leaky one behind and report
+			// success. This branch only runs for a config that did not
+			// exist before, so no valid configuration is at risk.
+			std::filesystem::remove(path);
+			g_pLog->notify("Could not restrict %s to the owner!\n", path.c_str());
+			g_pLog->notifyUser(UserMsg::ConfigWriteFailed);
+			return false;
+		}
 	}
 
 	return true;
@@ -362,6 +356,16 @@ bool CConfig::loadSettings()
 	}
 	else
 	{
+		// Legacy installs may have left config.yaml group/world-readable.
+		// Tighten it when seen; never fatal — refusing a readable config
+		// would break the client over a permission we often cannot fix from
+		// user space, so the failure is logged and observable instead.
+		if (EmberConfigPerms::hasGroupOrOtherBits(getPath()) &&
+		    !EmberConfigPerms::makeFileOwnerOnly(getPath()))
+		{
+			g_pLog->notify("config.yaml is broader than owner-only and could not be tightened!\n");
+		}
+
 		std::string repaired;
 		const ConfLoad::Outcome outcome =
 		    ConfLoad::parseWithRepair(raw, node, repaired);

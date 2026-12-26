@@ -183,6 +183,7 @@ struct ProvisionPassSummary
 	std::size_t fallback = 0;
 	std::size_t terminal = 0;
 	std::size_t failed = 0;
+	std::size_t suppressed = 0;
 };
 
 ProvisionPassSummary provisionRequestedApps(

@@ -119,6 +119,40 @@ struct ColdRetryState
 };
 std::unordered_map<std::uint32_t, ColdRetryState> g_coldRetries;
 
+struct FetchAttemptState
+{
+	std::uint32_t changeNumber = 0;
+	std::uint64_t managedGeneration = 0;
+	std::chrono::steady_clock::time_point at{};
+};
+std::mutex g_fetchAttemptMu;
+std::unordered_map<std::uint32_t, FetchAttemptState> g_fetchAttempts;
+inline constexpr auto kFetchCooldown = std::chrono::minutes(10);
+
+bool fetchCoolingDown(const RefreshRequest& request)
+{
+	const std::uint8_t picsReasons = static_cast<std::uint8_t>(
+		reasonMask(RefreshReason::PicsProductInfo) |
+		reasonMask(RefreshReason::PicsChanges) |
+		reasonMask(RefreshReason::DlcMetadata));
+	if (request.reasons == 0 || (request.reasons & ~picsReasons) != 0)
+		return false;
+	std::lock_guard<std::mutex> lock(g_fetchAttemptMu);
+	const auto it = g_fetchAttempts.find(request.appId);
+	if (it == g_fetchAttempts.end()) return false;
+	if (it->second.managedGeneration != request.managedGeneration) return false;
+	if (request.minimumChangeNumber > it->second.changeNumber) return false;
+	return std::chrono::steady_clock::now() - it->second.at < kFetchCooldown;
+}
+
+void recordFetchAttempt(std::uint32_t appId, std::uint64_t managedGeneration,
+                        std::uint32_t changeNumber)
+{
+	std::lock_guard<std::mutex> lock(g_fetchAttemptMu);
+	g_fetchAttempts[appId] = FetchAttemptState{
+		changeNumber, managedGeneration, std::chrono::steady_clock::now()};
+}
+
 void markProtonNeeded(uint32_t appId,
                       const CachePublicationToken& publication)
 {
@@ -2757,6 +2791,14 @@ ProvisionPassSummary provisionRequestedApps(
 			++summary.terminal;
 			continue;
 		}
+		if (fetchCoolingDown(request))
+		{
+			++summary.suppressed;
+			++summary.ready;
+			if (cachedRuntimePublicationAllowed(request, probe.readiness))
+				cachedPublish.push_back(request);
+			continue;
+		}
 		fetch.push_back(request);
 	}
 	const auto planOrigin = [](const std::vector<RefreshRequest>& batch) {
@@ -2771,9 +2813,14 @@ ProvisionPassSummary provisionRequestedApps(
 	};
 	g_pLog->info(
 		"AppInfoProvision: plan origin=%s candidates=%zu fetch=%zu ready=%zu "
-		"terminal=%zu busy=%zu\n",
+		"terminal=%zu busy=%zu suppressed=%zu\n",
 		planOrigin(accepted), accepted.size(), fetch.size(), summary.ready,
-		summary.terminal, busy);
+		summary.terminal, busy, summary.suppressed);
+	if (summary.suppressed > 0)
+	{
+		g_pLog->infoOnce(
+		    "AppInfoProvision: refresh cooldown suppressing repeat fetches for unchanged change numbers\n");
+	}
 
 	ProvisionPassState pass;
 	if (!fetch.empty())
@@ -2812,6 +2859,13 @@ ProvisionPassSummary provisionRequestedApps(
 		else if (outcome == ProvisionOutcome::FallbackCache) ++summary.fallback;
 		else if (isTerminalOutcome(outcome)) ++summary.terminal;
 		else ++summary.failed;
+		if (outcome == ProvisionOutcome::Updated ||
+		    outcome == ProvisionOutcome::FreshCache ||
+		    outcome == ProvisionOutcome::FallbackCache ||
+		    isTerminalOutcome(outcome))
+		{
+			recordFetchAttempt(request.appId, request.managedGeneration, observed);
+		}
 		if (runtimePublicationAllowed(request.publishRuntime, outcome))
 			publish.push_back(request);
 	}
@@ -3448,8 +3502,11 @@ RefreshWorkerStartResult startRefreshWorker(
 				{
 					ScopedNotifySuppression suppression;
 					BootProf::Span profile(g_pLog.get(), "provision.async");
-					(void)provisionRequestedApps(path, requests, false);
-					refreshDiscoveredDlcIds();
+					const auto passSummary = provisionRequestedApps(path, requests, false);
+					if (passSummary.updated > 0 || passSummary.fetched > 0)
+					{
+						refreshDiscoveredDlcIds();
+					}
 				},
 				[]
 				{

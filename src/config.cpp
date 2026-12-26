@@ -735,7 +735,7 @@ bool CConfig::loadSettings()
 			const std::string suffix = keys.empty() ? std::string()
 			                                        : ": " + keys;
 			g_pLog->infoOnce(
-			    "Issues during config loading encountered! Missing key(s)%s (defaults applied)",
+			    "Issues during config loading encountered! Missing key(s)%s (defaults applied)\n",
 			    suffix.c_str());
 			break;
 		}

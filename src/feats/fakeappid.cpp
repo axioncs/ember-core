@@ -16,18 +16,25 @@ std::unordered_map<uint64_t, AppId_t> FakeAppIds::fakeAppIdMapPings = std::unord
 
 AppId_t FakeAppIds::getFakeAppId(const AppId_t appId)
 {
-	auto fakeAppIds = g_config.fakeAppIds.get();
-
-	if (fakeAppIds.contains(appId))
-	{
-		return fakeAppIds[appId];
-	}
-	else if (fakeAppIds.contains(0))
+	std::optional<AppId_t> direct;
+	std::optional<AppId_t> wildcard;
+	g_config.fakeAppIds.with([&](const auto& fakeAppIds) {
+		if (const auto it = fakeAppIds.find(appId); it != fakeAppIds.end())
+		{
+			direct = it->second;
+		}
+		else if (const auto it0 = fakeAppIds.find(0); it0 != fakeAppIds.end())
+		{
+			wildcard = it0->second;
+		}
+	});
+	if (direct) return *direct;
+	if (wildcard)
 	{
 		CUser* user = getLocalUser();
 		if (user != nullptr && !user->isSubscribed(appId))
 		{
-			return fakeAppIds[0];
+			return *wildcard;
 		}
 	}
 

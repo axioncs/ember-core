@@ -275,10 +275,16 @@ bool Apps::checkAppOwnership(uint32_t appId, CAppOwnershipInfo* pInfo)
 		g_pLog->infoOnce("Bypassing region restriction for %u\n", appId);
 	}
 
-	const auto times = g_config.subscriptionTimestamps.get();
-	if (times.contains(appId))
+	std::optional<uint32_t> stampedTime;
+	g_config.subscriptionTimestamps.with([&](const auto& times) {
+		if (const auto it = times.find(appId); it != times.end())
+		{
+			stampedTime = it->second;
+		}
+	});
+	if (stampedTime)
 	{
-		pInfo->purchaseTime = times.at(appId);
+		pInfo->purchaseTime = *stampedTime;
 	}
 	else if (manualUnlock && (pInfo->subId == 0 ||
 	         (pInfo->subId == -1 && !pInfo->ownsLicense)))

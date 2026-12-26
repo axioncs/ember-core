@@ -30,6 +30,13 @@ public:
 		return instance.contains(key);
 	}
 
+	template<typename Fn>
+	void with(const Fn& fn)
+	{
+		const auto lock = std::shared_lock(mutex);
+		fn(instance);
+	}
+
 	void set(T value)
 	{
 		const auto lock = std::unique_lock(mutex);

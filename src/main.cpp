@@ -252,6 +252,21 @@ static void setup()
 		}
 	}
 
+
+	{
+		const char* cur = getenv("LD_LIBRARY_PATH");
+		std::string ldLibPath = cur ? cur : "";
+		ldLibPath.append(":/usr/lib:/usr/lib32");
+		setenv("LD_LIBRARY_PATH", ldLibPath.c_str(), true);
+	}
+
+	Updater::init();
+
+	setupSuccess = true;
+}
+
+static void provisionAtBoot()
+{
 	{
 		const bool asyncProvision = AppInfoProvision::asyncProvisioningEnabled();
 		const bool warmCurl = AppInfoProvision::shouldWarmCurlBeforePics(
@@ -341,17 +356,6 @@ static void setup()
 			}
 		}
 	}
-
-	{
-		const char* cur = getenv("LD_LIBRARY_PATH");
-		std::string ldLibPath = cur ? cur : "";
-		ldLibPath.append(":/usr/lib:/usr/lib32");
-		setenv("LD_LIBRARY_PATH", ldLibPath.c_str(), true);
-	}
-
-	Updater::init();
-
-	setupSuccess = true;
 }
 
 static void load()
@@ -414,6 +418,7 @@ static void load()
 	g_pLog->info("load: claimed hooking pass (guard %p, pid %d)\n",
 	             static_cast<void*>(&loadDone), getpid());
 	loadDone = true;
+	provisionAtBoot();
 
 	if (const char* attestationPath = getenv("EMBER_ATTESTATION_FILE");
 	    attestationPath != nullptr && attestationPath[0] != '\0')

@@ -287,7 +287,7 @@ test-reconcilepin-scan:
 
 test-filewatcher-burst:
 	$(CXX) -std=c++20 -Wall -Wextra -Wpedantic -pthread -I src \
-		tools/test_filewatcher_burst.cpp -o /tmp/test_filewatcher_burst
+		tools/test_filewatcher_burst.cpp src/filewatcher.cpp -o /tmp/test_filewatcher_burst
 	/tmp/test_filewatcher_burst
 
 test-provision-notice:

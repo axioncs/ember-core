@@ -6,6 +6,7 @@
 #include "ownerwork.hpp"
 
 #include <atomic>
+#include <cerrno>
 #include <cstdlib>
 #include <mutex>
 #include <poll.h>
@@ -48,13 +49,34 @@ void* watchLoop(void* args)
 
 		g_pLog->debug("Watching for changes...\n");
 
+		if (watcher->notifyFd < 0)
+		{
+			poll(nullptr, 0, OwnerWork::kIdleTickMs);
+			OwnerWork::idleTick();
+			continue;
+		}
+
 		struct pollfd pfd{};
 		pfd.fd = watcher->notifyFd;
 		pfd.events = POLLIN;
 		const int ready = poll(&pfd, 1, OwnerWork::kIdleTickMs);
+		if (ready < 0 && errno == EINVAL)
+		{
+			g_pLog->warn(
+			    "FileWatcher: poll rejected the notify fd; falling back to timed idle ticks\n");
+			close(watcher->notifyFd);
+			watcher->notifyFd = -1;
+			continue;
+		}
 		if (ready <= 0 || (pfd.revents & POLLIN) == 0)
 		{
-
+			if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))
+			{
+				g_pLog->warn(
+				    "FileWatcher: notify fd error state; falling back to timed idle ticks\n");
+				close(watcher->notifyFd);
+				watcher->notifyFd = -1;
+			}
 			OwnerWork::idleTick();
 			continue;
 		}
@@ -63,6 +85,7 @@ void* watchLoop(void* args)
 		ssize_t size = read(watcher->notifyFd, buf, sizeof(buf));
 		if (size <= 0)
 		{
+			poll(nullptr, 0, 10);
 			continue;
 		}
 		size += static_cast<ssize_t>(
@@ -89,6 +112,12 @@ CFileWatcher::CFileWatcher(FileModifyEvent_t onModify)
 
 	notifyFd = inotify_init();
 	g_pLog->debug("Created notify fd %i\n", notifyFd);
+	if (notifyFd < 0)
+	{
+		g_pLog->warn(
+		    "FileWatcher: inotify_init failed (errno %d); watcher will idle on timed ticks\n",
+		    errno);
+	}
 }
 
 CFileWatcher::~CFileWatcher()

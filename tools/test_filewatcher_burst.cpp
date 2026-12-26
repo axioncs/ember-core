@@ -1,11 +1,27 @@
+#include "../src/filewatcher.hpp"
 #include "../src/filewatcher_burst.hpp"
+#include "../src/log.hpp"
 
 #include <chrono>
 #include <cstdio>
+#include <fcntl.h>
+#include <memory>
+#include <sys/resource.h>
 #include <thread>
 #include <unistd.h>
 
 using namespace std::chrono_literals;
+
+std::unique_ptr<CLog> g_pLog;
+CLog::CLog(const char* logPath) : path(logPath) {}
+CLog::~CLog() = default;
+LogLevel CLog::getMinLevel() { return LogLevel::None; }
+bool CLog::shouldNotify() { return false; }
+
+namespace OwnerWork
+{
+void idleTick() {}
+}
 
 namespace
 {
@@ -76,12 +92,43 @@ void maximumWindowBoundsContinuousTraffic()
 	CHECK(elapsed >= 80ms && elapsed < 220ms,
 	      "continuous traffic is bounded by the maximum window");
 }
+long long cpuTimeUs(const rusage& usage)
+{
+	return (static_cast<long long>(usage.ru_utime.tv_sec) + usage.ru_stime.tv_sec) * 1000000LL +
+		usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;
+}
+
+void deadNotifyFdDoesNotSpin()
+{
+	g_pLog = std::make_unique<CLog>("/dev/null");
+	auto* watcher = new CFileWatcher([] {});
+	if (watcher->notifyFd >= 0)
+	{
+		close(watcher->notifyFd);
+	}
+	const int closedFd = open("/dev/null", O_RDONLY);
+	CHECK(closedFd >= 0, "closed-fd fixture opened");
+	close(closedFd);
+	watcher->notifyFd = closedFd;
+	CHECK(watcher->start(), "watcher with dead notify fd starts");
+
+	rusage before{};
+	(void)getrusage(RUSAGE_SELF, &before);
+	std::this_thread::sleep_for(600ms);
+	rusage after{};
+	(void)getrusage(RUSAGE_SELF, &after);
+
+	CHECK(cpuTimeUs(after) - cpuTimeUs(before) < 200000,
+	      "watcher with dead notify fd does not spin");
+	CFileWatcher::stopAllForShutdown();
+}
 }
 
 int main()
 {
 	quietWindowCoalescesOneBurst();
 	maximumWindowBoundsContinuousTraffic();
+	deadNotifyFdDoesNotSpin();
 	if (failures == 0) std::puts("all filewatcher burst checks passed");
 	return failures == 0 ? 0 : 1;
 }

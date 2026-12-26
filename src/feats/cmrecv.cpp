@@ -94,8 +94,7 @@ void CmRecv::dispatchNetPacket(CNetPacket* pkt)
 				// One line per unmatched response makes the other failure mode
 				// visible: a reply arriving on a seam this hook does not see.
 				g_pLog->infoOnce(
-				    "Cloud: service response job=%llu had no stashed answer\n",
-				    static_cast<unsigned long long>(header.jobid_target()));
+				    "Cloud: service response had no stashed answer\n");
 			}
 		}
 	}

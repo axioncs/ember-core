@@ -11,15 +11,6 @@
 
 namespace
 {
-	std::string timestampNow()
-	{
-		const std::time_t now = std::time(nullptr);
-		std::tm tm{};
-		localtime_r(&now, &tm);
-		char buf[32];
-		std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", &tm);
-		return buf;
-	}
 
 	bool sendDbusNotification(const char* appName, const char* summary,
 	                          const char* body, int32_t timeoutMs)
@@ -159,69 +150,6 @@ CLog::~CLog()
 	{
 		ofstream.close();
 	}
-}
-
-void CLog::writeLineLocked(LogLevel lvl, const char* text)
-{
-	const std::string ts = timestampNow();
-	const char* level = logLvlToStr(lvl);
-	ofstream << "[" << ts << " " << level << "] " << text;
-	if (lvl == LogLevel::NotifyShort || lvl == LogLevel::NotifyLong)
-	{
-		ofstream << "\n";
-	}
-	m_bytesWritten += ts.size() + std::strlen(level) + 3 + std::strlen(text) + 1;
-	const bool urgent = lvl >= LogLevel::NotifyShort;
-	if (urgent || m_bytesWritten - m_flushedAt >= kFlushEveryBytes)
-	{
-		ofstream.flush();
-		m_flushedAt = m_bytesWritten;
-	}
-	if (m_bytesWritten > kMaxLogBytes)
-	{
-		rotateLocked();
-	}
-}
-
-void CLog::rotateLocked()
-{
-	ofstream.flush();
-	ofstream.close();
-	std::error_code ec;
-	std::filesystem::rename(path, std::string(path) + ".1", ec);
-	m_bytesWritten = 0;
-	m_flushedAt = 0;
-	ofstream = std::ofstream(path, std::ios::out | std::ios::app);
-	if (ofstream.is_open())
-	{
-		const std::string ts = timestampNow();
-		ofstream << "[" << ts << " Info] log rotated: previous log exceeded "
-		         << (kMaxLogBytes >> 20) << " MB and was moved to " << path
-		         << ".1\n";
-		m_bytesWritten = 96;
-		ofstream.flush();
-		m_flushedAt = m_bytesWritten;
-	}
-}
-
-void CLog::writeFormatted(LogLevel lvl, const char* text)
-{
-	const std::unique_lock lock(mutex);
-	if (lvl == LogLevel::Once && !dedupCheckLocked(lvl, text))
-	{
-		return;
-	}
-	writeLineLocked(lvl, text);
-}
-
-void CLog::writeOnceFormatted(LogLevel lvl, const std::string& formatted)
-{
-	const std::unique_lock lock(mutex);
-	if (!dedupCheckLocked(lvl, formatted.c_str()))
-	{
-		return;
-	}
-	writeLineLocked(lvl, formatted.c_str());
 }
 
 LogLevel CLog::getMinLevel()

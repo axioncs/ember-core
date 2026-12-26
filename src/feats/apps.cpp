@@ -12,6 +12,8 @@
 #include "../sdk/IClientApps.hpp"
 #include "../sdk/IClientAppManager.hpp"
 
+#include <optional>
+
 #include "../config.hpp"
 #include "../globals.hpp"
 
